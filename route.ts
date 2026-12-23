@@ -1,0 +1,6 @@
+import {NextResponse} from "next/server";
+import {z} from "zod";
+import {prisma} from "@/lib/prisma";
+import {currentUserId} from "@/lib/auth";
+import {createSuperQiCheckout} from "@/lib/superqi";
+export async function POST(req:Request){const userId=await currentUserId();if(!userId)return NextResponse.json({message:"سجل الدخول أولاً"},{status:401});try{const {invitationId,amount}=z.object({invitationId:z.string(),amount:z.number().int().positive()}).parse(await req.json());const invitation=await prisma.invitation.findFirst({where:{id:invitationId,userId}});if(!invitation)return NextResponse.json({message:"الدعوة غير موجودة"},{status:404});const payment=await prisma.payment.create({data:{invitationId,amount}});const checkout=await createSuperQiCheckout({paymentId:payment.id,amount,currency:"IQD",description:"باقة دعوة وِصال"});return NextResponse.json({paymentId:payment.id,...checkout},{status:checkout.configured?200:503});}catch{return NextResponse.json({message:"تعذر بدء عملية الدفع"},{status:400});}}
